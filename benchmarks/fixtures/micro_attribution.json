@@ -1,0 +1,40 @@
+{
+  "description": "Tiny in-repo citation micro-benchmark for offline evaluation (not a public dataset).",
+  "cases": [
+    {
+      "id": "grounded_uptime",
+      "source_id": "service_sla.md",
+      "quote": "Enterprise plans carry a 99.95% monthly uptime SLA, whereas Starter plans do not include a financial uptime SLA.",
+      "claim_text": "Enterprise plans carry a 99.95% monthly uptime SLA.",
+      "should_pass": true
+    },
+    {
+      "id": "numeric_distortion",
+      "source_id": "service_sla.md",
+      "quote": "Enterprise plans carry a 99.95% monthly uptime SLA, whereas Starter plans do not include a financial uptime SLA.",
+      "claim_text": "Enterprise plans carry a 99.99% monthly uptime SLA.",
+      "should_pass": false
+    },
+    {
+      "id": "grounded_pricing",
+      "source_id": "company_overview.md",
+      "quote": "Starter plans cost $49 per seat per month with self-serve onboarding.",
+      "claim_text": "Starter plans cost $49 per seat per month.",
+      "should_pass": true
+    },
+    {
+      "id": "negation_flip",
+      "source_id": "security_policy.md",
+      "quote": "Enterprise plans include SAML 2.0 single sign-on (SSO), while Starter plans do not include SAML 2.0 single sign-on (SSO).",
+      "claim_text": "Starter plans include SAML 2.0 single sign-on (SSO).",
+      "should_pass": false
+    },
+    {
+      "id": "outside_manifest",
+      "source_id": "rogue.md",
+      "quote": "Any text.",
+      "claim_text": "Rogue claim.",
+      "should_pass": false
+    }
+  ]
+}

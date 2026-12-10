@@ -1,0 +1,23 @@
+{
+  "attribution_micro": {
+    "cases": 5,
+    "false_negatives": 0,
+    "false_positives": 0,
+    "median_verify_latency_ms": 0.082,
+    "p95_verify_latency_ms": 0.211,
+    "precision": 1.0,
+    "recall": 1.0,
+    "true_negatives": 3,
+    "true_positives": 2
+  },
+  "benchmark": "evidor_offline_eval",
+  "command": "/workspace/.venv/bin/python scripts/refresh_benchmark_results.py",
+  "date_utc": "2026-12-10",
+  "line_coverage_percent": 84.95,
+  "pytest_tests_collected": 39,
+  "runner": {
+    "cpu": "x86_64",
+    "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  }
+}
