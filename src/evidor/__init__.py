@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from evidor.audit import build_audit_bundle, export_audit_json
 from evidor.engine import ExtractiveEngine
 from evidor.llm import LLMClient, LLMEngine, OpenAICompatibleClient
 from evidor.manifest import Document, Manifest
@@ -16,6 +17,7 @@ from evidor.models import (
     SpanRef,
     VerificationReport,
 )
+from evidor.policy import AbstainPolicy
 from evidor.spans import (
     AmbiguousSpanError,
     TextSpan,
@@ -59,6 +61,7 @@ def answer(
 
 
 __all__ = [
+    "AbstainPolicy",
     "Abstain",
     "AbstainReason",
     "AmbiguousSpanError",
@@ -81,7 +84,9 @@ __all__ = [
     "Verifier",
     "__version__",
     "answer",
+    "build_audit_bundle",
     "build_claim_from_quote",
+    "export_audit_json",
     "extract_span",
     "find_all_quote_spans",
     "find_quote_span",

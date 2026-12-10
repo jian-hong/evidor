@@ -1,0 +1,4 @@
+{"version": 2, "width": 80, "height": 24, "timestamp": 1796892300, "env": {"SHELL": "/bin/bash", "TERM": "dumb"}}
+[0.110909, "o", "1. Service credit refunds are capped at 30% of the monthly Enterprise invoice. [service_sla.md:163..238] (confidence 1.00)\r\n   quote: \"Service credit refunds are capped at 30% of the monthly Enterprise invoice.\"\r\n2. Enterprise plans carry a 99.95% monthly uptime SLA, whereas Starter plans do not include a financial uptime SLA. [service_sla.md:50..162] (confidence 1.00)\r\n   quote: \"Enterprise plans carry a 99.95% monthly uptime SLA, whereas Starter plans do not include a financial uptime SLA.\"\r\n"]
+[0.128537, "o", "\r\n"]
+[0.233475, "o", "ABSTAIN (no_evidence): Question references entity or value absent from session manifest: FedRAMP, High.\r\n"]

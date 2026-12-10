@@ -17,8 +17,15 @@ Before opening a pull request, run the offline test suite and linter locally:
 ```bash
 ruff check .
 ruff format --check .
-pytest -v
+mypy src/evidor
+pytest -v --cov=evidor --cov-fail-under=80
+bash scripts/smoke_readme_quickstart.sh
+python benchmarks/run_offline_eval.py --check
 ```
+
+## Good first issues
+
+Browse [open issues labeled `good first issue`](https://github.com/jian-hong/evidor/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). If the label does not exist yet, see [docs/REPO_SETTINGS.md](docs/REPO_SETTINGS.md).
 
 ## Design Rules
 

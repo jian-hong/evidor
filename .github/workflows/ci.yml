@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  test-and-lint:
-    name: Python ${{ matrix.python-version }} (pytest + ruff)
+  quality:
+    name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -37,10 +37,17 @@ jobs:
           ruff check .
           ruff format --check .
 
-      - name: Run unit and integration tests
-        run: pytest -v
+      - name: Type-check src with mypy
+        run: mypy src/evidor
 
-      - name: Smoke-test offline CLI and demo
-        run: |
-          evidor demo
-          evidor answer --docs docs/ --question "What is the Enterprise monthly uptime SLA?"
+      - name: Run tests with coverage gate (>= 80%)
+        run: pytest -v --cov=evidor --cov-report=term-missing --cov-fail-under=80
+
+      - name: README quickstart smoke test
+        run: bash scripts/smoke_readme_quickstart.sh
+
+      - name: Verify committed offline benchmark results
+        run: python benchmarks/run_offline_eval.py --check --tolerance-ms 1.0
+
+      - name: Verify sdist/wheel build
+        run: python -m build

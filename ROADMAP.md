@@ -1,30 +1,47 @@
 # Roadmap
 
-Post-MVP enhancements planned for `evidor`, organized by capability area. Each item corresponds to an `enhancement` backlog issue.
+Post-MVP enhancements for `evidor`. Use GitHub labels **`good first issue`** for small scoped tasks and **`help wanted`** for larger features. Seed the backlog with:
+
+```bash
+python scripts/seed_backlog_issues.py --use-gh   # requires authenticated gh CLI
+```
+
+Repository admins: create those labels and topics per [docs/REPO_SETTINGS.md](docs/REPO_SETTINGS.md).
+
+## Shipped in v0.1.0
+
+- **Soft vs hard abstain policies** (`AbstainPolicy`, partial emission with dropped claims).
+- **Confidence scores per claim** (lexical / anchor signals under soft policy).
+- **Export audit JSON for compliance demos** (`export_audit_json`, `bundle_sha256`).
 
 ## Document Formats and Structured Evidence
 
-1. **PDF and HTML span mapping** - Map normalized text character spans back to PDF page/bounding-box coordinates and HTML DOM offsets.
-2. **Table cell citations** - Address structured Markdown, CSV, and HTML table cells (`row`, `col`, header context) as first-class `SpanRef` targets.
-3. **Integration with sqlprobe (SQL row evidence)** - Bind claims over relational data to deterministic query digests and primary-key row slices from `sqlprobe`.
+| # | Item | Label suggestion |
+| ---: | --- | --- |
+| 1 | PDF and HTML span mapping | `help wanted` |
+| 2 | Table cell citations | `good first issue` |
+| 3 | Integration with sqlprobe (SQL row evidence) | `help wanted` |
 
 ## Runtime, Agents, and Orchestration
 
-4. **Streaming claim emission** - Verify and emit grounded claims incrementally as tokens stream, halting or abstaining on the first unverified claim.
-5. **Integration with flowdag as a final gate** - Provide a drop-in terminal verification node for `flowdag` pipelines before external side effects or user replies.
-6. **Soft vs hard abstain policies** - Support configurable policies: hard whole-answer abstain vs soft partial emission that strips unverified claims and records warnings.
-7. **Prompt templates that force citation format** - Ship model-tested system prompts and JSON schemas that maximize exact quote and span compliance across LLM providers.
-8. **MCP tool: `evidor.verify`** - Expose `evidor.verify` and `evidor.answer` over a Model Context Protocol (MCP) server so tool-calling agents can self-check drafts.
+| # | Item | Label suggestion |
+| ---: | --- | --- |
+| 4 | Streaming claim emission | `help wanted` |
+| 5 | Integration with flowdag as a final gate | `help wanted` |
+| 6 | Prompt templates that force citation format | `good first issue` |
+| 7 | MCP tool: `evidor.verify` | `help wanted` |
 
 ## Verification Quality and Evaluation
 
-9. **Multilingual support** - Add Unicode-aware tokenization, CJK span segmentation, and multilingual negation/anchor extractors.
-10. **Confidence scores per claim** - Combine lexical coverage, anchor exactness, and NLI probabilities into calibrated per-claim confidence intervals.
-11. **Benchmark on a public attribution dataset** - Publish reproducible precision/recall and false-attribution benchmarks on public citation datasets (e.g., ALCE / AttrScore subsets).
-12. **Fuzzer for malformed citations** - Property-based fuzzing suite generating off-by-one spans, Unicode boundary splits, spoofed `source_id` paths, and mutated numbers.
+| # | Item | Label suggestion |
+| ---: | --- | --- |
+| 8 | Multilingual support | `help wanted` |
+| 9 | Benchmark on a public attribution dataset | `help wanted` |
+| 10 | Fuzzer for malformed citations | `good first issue` |
 
 ## Compliance, UI, and Adoption
 
-13. **UI: hover claim -> highlight span** - Lightweight self-contained HTML/JS viewer where hovering a rendered claim highlights the exact character slice in the source document.
-14. **Export audit JSON for compliance demos** - Emit signed/hashed audit bundles (`manifest_fingerprint`, document SHA-256 digests, per-claim `ClaimCheck` traces, timestamps).
-15. **Docs: FDE pitch deck page** - Concise architecture and deployment walkthrough showing forward-deployed engineers how to drop `evidor` in front of enterprise RAG agents.
+| # | Item | Label suggestion |
+| ---: | --- | --- |
+| 11 | UI: hover claim -> highlight span | `help wanted` |
+| 12 | Docs: FDE pitch deck page | `good first issue` |

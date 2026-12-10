@@ -19,6 +19,8 @@ dist/
 .ruff_cache/
 .mypy_cache/
 .coverage
+coverage.json
+assets/record_demo.sh
 htmlcov/
 
 # OS / editor artifacts

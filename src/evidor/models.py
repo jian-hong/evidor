@@ -49,6 +49,7 @@ class Claim(BaseModel):
 
     text: str = Field(min_length=1)
     citation: SpanRef
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
 
     @model_validator(mode="after")
     def _check_non_blank(self) -> Claim:
@@ -65,11 +66,13 @@ class Claim(BaseModel):
         start: int,
         end: int,
         quote: str | None = None,
+        confidence: float | None = None,
     ) -> Claim:
         """Convenience constructor building a Claim and its SpanRef together."""
         return cls(
             text=text,
             citation=SpanRef(source_id=source_id, start=start, end=end, quote=quote),
+            confidence=confidence,
         )
 
     @property
@@ -106,6 +109,7 @@ class Answer(BaseModel):
 
     claims: tuple[Claim, ...] = ()
     abstain: Abstain | None = None
+    dropped_claims: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def _check_exclusive_outcome(self) -> Answer:
@@ -118,8 +122,13 @@ class Answer(BaseModel):
         return self
 
     @classmethod
-    def from_claims(cls, claims: Sequence[Claim]) -> Answer:
-        return cls(claims=tuple(claims), abstain=None)
+    def from_claims(
+        cls,
+        claims: Sequence[Claim],
+        *,
+        dropped_claims: Sequence[str] = (),
+    ) -> Answer:
+        return cls(claims=tuple(claims), abstain=None, dropped_claims=tuple(dropped_claims))
 
     @classmethod
     def from_abstain(
@@ -152,9 +161,12 @@ class Answer(BaseModel):
             return f"ABSTAIN ({self.abstain.reason.value}): {self.abstain.detail}"
         lines: list[str] = []
         for idx, claim in enumerate(self.claims, start=1):
-            lines.append(f"{idx}. {claim.text} {claim.citation.format_tag()}")
+            conf = f" (confidence {claim.confidence:.2f})" if claim.confidence is not None else ""
+            lines.append(f"{idx}. {claim.text} {claim.citation.format_tag()}{conf}")
             if claim.citation.quote:
                 lines.append(f'   quote: "{claim.citation.quote}"')
+        if self.dropped_claims:
+            lines.append(f"dropped: {', '.join(self.dropped_claims)}")
         return "\n".join(lines)
 
 

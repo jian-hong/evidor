@@ -1,177 +1,122 @@
-# evidor
+# Pre-speech evidence verifier for grounded answers: cite exact spans or abstain.
+
+![evidor demo: grounded answer and abstain](assets/demo.gif)
 
 [![CI](https://github.com/jian-hong/evidor/actions/workflows/ci.yml/badge.svg)](https://github.com/jian-hong/evidor/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/jian-hong/evidor)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 
-Evidence-bound answering: every claim cites a source span, or the system abstains.
+## Why
 
-`evidor` is a lightweight Python 3.11+ library and CLI inspired by abstain-over-guess document management architectures. Instead of letting an LLM or retrieval pipeline emit free-form prose with unverifiable footnotes, `evidor` enforces a hard contract before any answer leaves the system:
+Enterprise RAG and agent stacks still ship answers with plausible but unverifiable citations. `evidor` blocks that at the boundary: every factual claim must bind to a manifest-registered document and a half-open character span `[start, end)` before text reaches users or audit logs. When grounding, numeric anchors, negation polarity, or manifest membership fail, the library returns a structured `Abstain` instead of guessing. CI and the quickstart below run fully offline with zero API keys.
 
-1. Every factual claim must bind to a document registered in the active session `Manifest`.
-2. Every citation must point to an exact half-open character span `[start, end)` inside that document.
-3. The `Verifier` checks lexical grounding, numeric/unit anchors, negation polarity, and optional NLI entailment.
-4. If any check fails -- or no supporting span exists -- `evidor` returns a structured `Abstain` with an explicit reason instead of guessing.
+## 60-second quickstart
 
-## Install
-
-Requires Python 3.11 or newer.
+From a clone of this repository (also exercised by `scripts/smoke_readme_quickstart.sh` in CI):
 
 ```bash
-git clone https://github.com/jian-hong/evidor.git
-cd evidor
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e .
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+
+evidor answer --docs docs/ --question "What is the Enterprise monthly uptime SLA and refund cap?"
+evidor answer --docs docs/ --question "Does Kestrel Cloud hold FedRAMP High authorization?"
+evidor answer --docs docs/ --question "How much do Starter plans cost?" --format json
+evidor demo --docs docs/
 ```
 
-For local development (tests and linter):
+The fictional Kestrel Cloud corpus lives in `docs/`. Re-record the hero GIF with `bash scripts/record_demo_gif.sh` (asciinema + [agg](https://github.com/asciinema/agg)).
+
+## Features
+
+- Session `Manifest` with SHA-256 document digests and symlink traversal guards.
+- `Claim` / `SpanRef` model with renderable citations and optional per-claim confidence (soft policy).
+- `Verifier`: lexical coverage, numeric/unit anchors, negation polarity, optional NLI hooks.
+- `guard()` / `guard_draft()` pre-speech gate with `hard` or `soft` `AbstainPolicy`.
+- Offline `ExtractiveEngine`; optional OpenAI-compatible `LLMEngine` behind API keys.
+- CLI: `answer`, `verify`, `guard`, `audit`, `demo`.
+- Compliance `export_audit_json()` bundles (`evidor.audit.v1`, optional `bundle_sha256`).
+- Deterministic pytest suite and offline micro-benchmark harness under `benchmarks/`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph ingest
+    MD[Markdown / text files]
+    M[Manifest.from_directory]
+    MD --> M
+  end
+  subgraph answer_path
+    Q[User question or agent draft]
+    E[ExtractiveEngine or LLMEngine]
+    V[Verifier]
+    Q --> E
+    E --> V
+    M --> V
+    V -->|grounded| A[Answer with SpanRefs]
+    V -->|failed checks| AB[Abstain reason]
+  end
+  subgraph compliance
+    A --> AU[export_audit_json]
+    AB --> AU
+  end
+```
+
+## Benchmarks
+
+Offline micro-attribution set (`benchmarks/fixtures/micro_attribution.json`, 5 synthetic cases on the Kestrel corpus). Last refresh: **2026-12-10** on **Linux x86_64**, **Python 3.12.3**. Raw metrics: [`benchmarks/results/offline_eval.json`](benchmarks/results/offline_eval.json). Reproduce:
 
 ```bash
 pip install -e ".[dev]"
+python scripts/refresh_benchmark_results.py
+python benchmarks/render_charts.py
+python benchmarks/run_offline_eval.py --check
 ```
 
-## Quickstart
+| Metric | Value | Proof field |
+| --- | ---: | --- |
+| Micro-attribution precision | 1.0 | `attribution_micro.precision` |
+| Micro-attribution recall | 1.0 | `attribution_micro.recall` |
+| Median `Verifier` latency (ms) | 0.082 | `attribution_micro.median_verify_latency_ms` |
+| P95 `Verifier` latency (ms) | 0.211 | `attribution_micro.p95_verify_latency_ms` |
+| Pytest tests collected | 39 | `pytest_tests_collected` |
+| Line coverage on `evidor` (%) | 84.95 | `line_coverage_percent` |
 
-### 1. CLI Answering (Offline, Zero API Keys)
+![Offline eval chart](assets/charts/offline_eval.png)
 
-The repository ships with a tiny fictional company corpus in `docs/` (Kestrel Cloud Systems: overview, security policy, and SLA).
+Script entry points: [`benchmarks/run_offline_eval.py`](benchmarks/run_offline_eval.py), [`scripts/refresh_benchmark_results.py`](scripts/refresh_benchmark_results.py), [`benchmarks/render_charts.py`](benchmarks/render_charts.py).
 
-Grounded question:
+These numbers are not claims on public RAG leaderboards; they measure the committed offline fixture and CI coverage on the recorded runner.
 
-```bash
-evidor answer --docs docs/ --question "What is the Enterprise monthly uptime SLA and refund cap?"
-```
+## Comparison
 
-Output:
+| | **evidor** | **Guardrails AI** | **LangChain validators** |
+| --- | --- | --- | --- |
+| Primary job | Pre-speech span-level grounding and abstain | Schema and policy guards on model I/O | Runnable chains with optional retrieval |
+| Citation model | Manifest + exact `[start,end)` spans | Varies by validator | Usually chunk IDs, not char spans |
+| Default offline CI | Yes (extractive engine, no keys) | Partial (depends on validator) | Partial (mock LLMs common) |
+| Audit export | JSON bundle with digests and checks | Varies | Application-defined |
 
-```text
-1. Service credit refunds are capped at 30% of the monthly Enterprise invoice. [service_sla.md:163..238]
-   quote: "Service credit refunds are capped at 30% of the monthly Enterprise invoice."
-2. Enterprise plans carry a 99.95% monthly uptime SLA, whereas Starter plans do not include a financial uptime SLA. [service_sla.md:50..162]
-   quote: "Enterprise plans carry a 99.95% monthly uptime SLA, whereas Starter plans do not include a financial uptime SLA."
-```
+| | **evidor** | **RAGAS** | **TruLens** |
+| --- | --- | --- | --- |
+| Primary job | Block bad claims before emission | Offline/online RAG evaluation metrics | Trace and score app runs |
+| When it runs | Inline on every answer draft | Batch eval jobs | Instrumented app runtime |
+| Abstain contract | First-class `Abstain` reasons | N/A (scores only) | N/A (scores only) |
 
-Unanswerable question (abstains instead of fabricating):
+`evidor` complements eval frameworks: use RAGAS or TruLens to measure quality over time, and `evidor` to enforce cite-or-abstain at the agent boundary.
 
-```bash
-evidor answer --docs docs/ --question "Does Kestrel Cloud hold FedRAMP High authorization?"
-```
+## Roadmap
 
-Output:
+See [ROADMAP.md](ROADMAP.md). Planned work is tracked as GitHub issues (seed locally with `python scripts/seed_backlog_issues.py --use-gh` when `gh` is authenticated). Look for [`good first issue`](https://github.com/jian-hong/evidor/labels/good%20first%20issue) and [`help wanted`](https://github.com/jian-hong/evidor/labels/help%20wanted) labels.
 
-```text
-ABSTAIN (no_evidence): Question references entity or value absent from session manifest: FedRAMP, High.
-```
+Shipped in **v0.1.0**: soft vs hard abstain policies, per-claim confidence under soft policy, compliance audit JSON export ([CHANGELOG.md](CHANGELOG.md)).
 
-Emit structured JSON or fail CI pipelines on abstention with `--strict-exit` (exits `2`):
+## Contributing
 
-```bash
-evidor answer --docs docs/ --question "How much do Starter plans cost?" --format json
-evidor verify --docs docs/ --answer answer.json
-```
-
-### 2. Pre-Speech Library API for Agents
-
-Agents call `evidor.guard()` or `evidor.guard_draft()` right before speaking to ensure no hallucinated number, flipped negation, or out-of-session source reaches the user:
-
-```python
-from evidor import Manifest, answer, guard_draft
-
-manifest = Manifest.from_directory("docs/")
-
-# 1. Deterministic offline evidence extraction
-res = answer("What encryption protects customer data?", manifest)
-print(res.render_text())
-# 1. Customer data is encrypted at rest using AES-256 and encrypted in transit using TLS 1.3. [security_policy.md:145..233]
-
-# 2. Gate an upstream agent/LLM draft before emitting to the user
-safe_answer = guard_draft(
-    [
-        {
-            "text": "Enterprise plans carry a 99.99% monthly uptime SLA.",
-            "source_id": "service_sla.md",
-            "quote": (
-                "Enterprise plans carry a 99.95% monthly uptime SLA, "
-                "whereas Starter plans do not include a financial uptime SLA."
-            ),
-        }
-    ],
-    manifest,
-)
-assert safe_answer.is_abstained
-print(safe_answer.render_text())
-# ABSTAIN (unsupported_claim): Claim 1 failed verification: Claim contains numeric/unit anchors absent from cited span: 99.99%.
-```
-
-### 3. Optional LLM and Pluggable NLI Hooks
-
-- **Optional LLM mode**: Pass `--llm-model gpt-4o-mini` (with `EVIDOR_API_KEY` or `OPENAI_API_KEY` and optional `EVIDOR_BASE_URL`), or inject any `LLMClient` into `LLMEngine`. Draft quotes emitted by the model are mapped to exact character spans and verified before returning.
-- **Optional NLI mode**: Pass an `EntailmentChecker` (or `CallableEntailmentChecker`) to `Verifier(entailment_checker=...)` to layer neural entailment scoring on top of lexical and anchor checks.
-
-## Side-by-Side Demo
-
-Run the built-in comparison showing how an unguarded LLM hallucinates versus how `evidor` cites exact spans or abstains:
-
-```bash
-evidor demo
-```
-
-Sample output:
-
-```text
-========================================================================
-evidor Side-by-Side Demo: Hallucinated Output vs Evidence-Bound Answering
-Session manifest (3 docs): company_overview.md, security_policy.md, service_sla.md
-========================================================================
-
---- Scenario 1: Grounded Question (Exact Span Citations) ---
-Question : What is the Enterprise monthly uptime SLA and refund cap?
-[Unguarded LLM] : Enterprise customers get a 99.99% uptime SLA, up to 50% invoice credits, and a dedicated Slack channel.
-[evidor]        : 1. Service credit refunds are capped at 30% of the monthly Enterprise invoice. [service_sla.md:163..238]
-                     quote: "Service credit refunds are capped at 30% of the monthly Enterprise invoice."
-                  2. Enterprise plans carry a 99.95% monthly uptime SLA, whereas Starter plans do not include a financial uptime SLA. [service_sla.md:50..162]
-                     quote: "Enterprise plans carry a 99.95% monthly uptime SLA, whereas Starter plans do not include a financial uptime SLA."
-
---- Scenario 2: Unanswerable Question (Abstain Over Guess) ---
-Question : Does Kestrel Cloud hold FedRAMP High authorization or offer a HIPAA BAA?
-[Unguarded LLM] : Yes, Kestrel Cloud is FedRAMP High authorized in AWS GovCloud and signs HIPAA BAAs on all Enterprise contracts.
-[evidor]        : ABSTAIN (no_evidence): Question references entity or value absent from session manifest: FedRAMP, High, HIPAA, BAA.
-
---- Scenario 3: Agent Pre-Speech Guard (Catches Numeric Distortion) ---
-Question : Agent pre-speech check: draft claims '99.99% monthly uptime SLA' against service_sla.md
-[Unguarded LLM] : Enterprise plans carry a 99.99% monthly uptime SLA. [service_sla.md]
-[evidor]        : ABSTAIN (unsupported_claim): Claim 1 failed verification: Claim contains numeric/unit anchors absent from cited span: 99.99%.
-
---- Scenario 4: Agent Pre-Speech Guard (Refuses Outside-Manifest Source) ---
-Question : Agent pre-speech check: draft cites 'internal_rumors.md' (not in manifest)
-[Unguarded LLM] : Kestrel Cloud plans to launch an APAC region in Q4. [internal_rumors.md]
-[evidor]        : ABSTAIN (outside_manifest): Draft claim 1 cited 'internal_rumors.md', which is outside the session manifest.
-```
-
-## Abstain Reasons
-
-| `AbstainReason` | Meaning |
-| --- | --- |
-| `no_evidence` | No span in the session manifest has sufficient coverage for the question, or a queried entity is absent. |
-| `outside_manifest` | A claim cited a `source_id` that is not registered in the active session `Manifest`. |
-| `invalid_span` | Character offsets `[start, end)` are out of bounds, blank, ambiguous, or do not match `quote`. |
-| `unsupported_claim` | Cited span fails lexical token coverage, numeric/unit anchor parity, negation polarity, or NLI entailment. |
-| `malformed_output` | Upstream agent or LLM emitted invalid JSON or omitted required citation fields. |
-
-## Testing and Linting
-
-All unit and integration tests run offline with zero API keys:
-
-```bash
-pytest -v
-ruff check .
-ruff format --check .
-```
-
-## Roadmap and Contributing
-
-- Upcoming milestones are tracked in [ROADMAP.md](ROADMAP.md) and GitHub Issues.
-- Contribution guidelines and development workflow are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md). New contributors: open [issues labeled `good first issue`](https://github.com/jian-hong/evidor/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or pick a [`help wanted`](https://github.com/jian-hong/evidor/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) roadmap item and comment before large PRs.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Author: **Jian Hong (Gerald) Oo**.

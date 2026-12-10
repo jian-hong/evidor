@@ -1,0 +1,42 @@
+name: Bug report
+description: Report something that breaks expected evidor behavior
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please redact proprietary document text; use the sample `docs/` corpus when possible.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect vs what you got?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Commands, Python snippet, or test case
+      placeholder: |
+        pip install -e ".[dev]"
+        evidor answer --docs docs/ --question "..."
+    validations:
+      required: true
+  - type: dropdown
+    id: version
+    attributes:
+      label: evidor version
+      options:
+        - 0.1.0
+        - main branch
+        - other
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: 3.12.3

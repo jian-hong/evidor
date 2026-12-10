@@ -60,6 +60,73 @@ def test_cli_answer_abstain_and_strict_exit_code(capsys: pytest.CaptureFixture[s
     capsys.readouterr()
 
 
+def test_cli_audit_and_guard_subcommands(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    audit_out = tmp_path / "audit.json"
+    assert (
+        main(
+            [
+                "audit",
+                "--docs",
+                str(REPO_DOCS),
+                "--question",
+                "How much do Starter plans cost per seat?",
+                "--output",
+                str(audit_out),
+            ]
+        )
+        == 0
+    )
+    audit_data = json.loads(audit_out.read_text(encoding="utf-8"))
+    assert audit_data["schema_version"] == "evidor.audit.v1"
+    assert audit_data["bundle_sha256"]
+
+    draft = tmp_path / "draft.json"
+    draft.write_text(
+        json.dumps(
+            [
+                {
+                    "text": "Starter plans cost $49 per seat per month.",
+                    "source_id": "company_overview.md",
+                    "quote": (
+                        "Starter plans cost $49 per seat per month with self-serve onboarding."
+                    ),
+                },
+                {
+                    "text": "Starter plans cost $9 per seat per month.",
+                    "source_id": "company_overview.md",
+                    "quote": (
+                        "Starter plans cost $49 per seat per month with self-serve onboarding."
+                    ),
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    assert (
+        main(
+            [
+                "guard",
+                "--docs",
+                str(REPO_DOCS),
+                "--draft",
+                str(draft),
+                "--policy",
+                "soft",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    guarded = json.loads(capsys.readouterr().out)
+    assert guarded["abstain"] is None
+    assert len(guarded["claims"]) == 1
+    assert guarded["dropped_claims"]
+
+
 def test_cli_verify_subcommand_pass_and_fail(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

@@ -1,0 +1,27 @@
+---
+term:
+  cols: 100
+  rows: 22
+  fontFamily: "Courier New"
+  fontSize: 16
+  theme:
+    background: "#0b1020"
+    foreground: "#e2e8f0"
+input: bash
+env:
+  PWD: /workspace
+  TERM: xterm-256color
+---
+cd /workspace
+source .venv/bin/activate
+@sleep 200ms
+@echo '$ evidor answer --docs docs/ --question "What is the Enterprise monthly uptime SLA and refund cap?"'
+@sleep 250ms
+evidor answer --docs docs/ --question "What is the Enterprise monthly uptime SLA and refund cap?"
+@sleep 600ms
+@echo ''
+@sleep 150ms
+@echo '$ evidor answer --docs docs/ --question "Does Kestrel Cloud hold FedRAMP High authorization?"'
+@sleep 250ms
+evidor answer --docs docs/ --question "Does Kestrel Cloud hold FedRAMP High authorization?"
+@sleep 500ms

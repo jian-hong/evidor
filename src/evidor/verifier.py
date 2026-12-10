@@ -17,6 +17,7 @@ from evidor.models import (
     SpanRef,
     VerificationReport,
 )
+from evidor.policy import AbstainPolicy
 from evidor.spans import AmbiguousSpanError, find_quote_span, validate_span_bounds
 
 _STOPWORDS = frozenset(
@@ -490,16 +491,49 @@ def verify(
     return active_verifier.verify(answer, manifest)
 
 
+def _claim_confidence(chk: ClaimCheck) -> float:
+    base = chk.lexical_coverage
+    if chk.entailment is not None:
+        return min(1.0, max(base, chk.entailment.score))
+    return base
+
+
+def _enrich_claim(orig: Claim, chk: ClaimCheck) -> Claim:
+    return Claim(
+        text=orig.text,
+        citation=chk.resolved_span or orig.citation,
+        confidence=_claim_confidence(chk),
+    )
+
+
 def guard(
     answer: Answer,
     manifest: Manifest,
     *,
     verifier: Verifier | None = None,
+    policy: AbstainPolicy = AbstainPolicy.HARD,
 ) -> Answer:
     """Pre-speech gate for agents: returns verified claims or converts to Abstain."""
     if answer.is_abstained:
         return answer
-    report = verify(answer, manifest, verifier=verifier)
+    active = verifier or Verifier()
+    if policy == AbstainPolicy.SOFT:
+        kept: list[Claim] = []
+        dropped: list[str] = []
+        for idx, claim in enumerate(answer.claims):
+            chk = active.check_claim(claim, manifest, index=idx)
+            if chk.passed:
+                kept.append(_enrich_claim(claim, chk))
+            else:
+                dropped.append(claim.text)
+        if kept:
+            return Answer.from_claims(kept, dropped_claims=dropped)
+        first_chk = active.check_claim(answer.claims[0], manifest, index=0)
+        reason = first_chk.failure_reason or AbstainReason.UNSUPPORTED_CLAIM
+        detail = first_chk.detail or "All claims failed verification under soft abstain policy."
+        return Answer.from_abstain(reason, detail, failed_claims=dropped)
+
+    report = verify(answer, manifest, verifier=active)
     if not report.passed:
         assert report.abstain_reason is not None
         failed = [chk.claim_text for chk in report.claim_checks if not chk.passed]
@@ -509,7 +543,7 @@ def guard(
             failed_claims=failed,
         )
     enriched_claims = [
-        Claim(text=orig.text, citation=chk.resolved_span or orig.citation)
+        _enrich_claim(orig, chk)
         for orig, chk in zip(answer.claims, report.claim_checks, strict=True)
     ]
     return Answer.from_claims(enriched_claims)
@@ -546,6 +580,7 @@ def guard_draft(
     manifest: Manifest,
     *,
     verifier: Verifier | None = None,
+    policy: AbstainPolicy = AbstainPolicy.HARD,
 ) -> Answer:
     """Validate raw agent/LLM claim dicts (with offsets or verbatim quotes) before speaking."""
     if not draft_claims:
@@ -637,4 +672,4 @@ def guard_draft(
                 failed_claims=[text],
             )
 
-    return guard(Answer.from_claims(built_claims), manifest, verifier=verifier)
+    return guard(Answer.from_claims(built_claims), manifest, verifier=verifier, policy=policy)
