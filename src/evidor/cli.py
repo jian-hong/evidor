@@ -190,7 +190,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(result.model_dump(mode="json"), indent=2))
         else:
             print(result.render_text())
-        return 0
+        return 0 if not result.is_abstained else 1
 
     if args.command == "audit":
         try:

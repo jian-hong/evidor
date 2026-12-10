@@ -126,6 +126,22 @@ def test_cli_audit_and_guard_subcommands(
     assert len(guarded["claims"]) == 1
     assert guarded["dropped_claims"]
 
+    assert (
+        main(
+            [
+                "guard",
+                "--docs",
+                str(REPO_DOCS),
+                "--draft",
+                str(draft),
+                "--policy",
+                "hard",
+            ]
+        )
+        == 1
+    )
+    assert "ABSTAIN" in capsys.readouterr().out
+
 
 def test_cli_verify_subcommand_pass_and_fail(
     tmp_path: Path,
